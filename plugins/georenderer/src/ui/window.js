@@ -213,6 +213,7 @@ function showRenderDialog() {
 		cancel_on_click_outside: false,
 		buttons: [],
 		lines: [PTR.nodes.wrapper],
+		onConfirm() { return false; },
 		onCancel() { closeWindow(); return false; },
 		onResize() {
 			clearTimeout(PTR.interactTimer);

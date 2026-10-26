@@ -1,6 +1,6 @@
 import { BVH_TEXELS, ENV_H, ENV_W, MAT_TEXELS, MAX_ENV_IMAGE_SIZE, MAX_RENDER_BUFFER_SIDE, TRI_ATTR_TEXELS, TRI_POS_TEXELS } from '../core/config.js';
 import { clamp, hexToLinear, vCross, vDot, vNorm, vSub } from '../core/math.js';
-import { FS_BLOOM_BLUR, FS_BLOOM_BRIGHT, FS_COMPOSITE, FS_DENOISE, FS_FINAL, FS_PATHTRACE, FS_PATHTRACE_COLOR_ONLY, FS_TONEMAP, VS_FULLSCREEN } from './shaders.js';
+import { FS_BLOOM_BLUR, FS_BLOOM_BRIGHT, FS_COMPOSITE, FS_DENOISE, FS_FINAL, FS_PATHTRACE, FS_TONEMAP, VS_FULLSCREEN } from './shaders.js';
 import { createAtlasTexture, createDataTexture, createEnvTexture, createProgram, createR32FTexture } from './webgl.js';
 import { RenderBuffers } from './render-buffers.js';
 import { buildBVH } from '../scene/bvh.js';
@@ -25,10 +25,6 @@ export class PathTracer {
 		this.buffers = null;
 		this.ping = 0;
 		this.disposed = false;
-		this.appleGpuDetected = false;
-		this.appleGpuOptimization = false;
-		this.colorOnlyPass = false;
-		this.colorOnlyProgramFailed = false;
 		this.renderWindow = null;
 		this.frameSync = null;
 	}
@@ -49,29 +45,7 @@ export class PathTracer {
 		this.extFloat = gl.getExtension('EXT_color_buffer_float');
 		if (!this.extFloat) throw new Error('缺少 EXT_color_buffer_float 扩展，无法进行浮点累积渲染。');
 		gl.getExtension('OES_texture_float_linear');
-		let renderer = '';
-		try {
-			const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
-			renderer = debugInfo
-				? gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)
-				: gl.getParameter(gl.RENDERER);
-		} catch (err) { }
-		this.appleGpuDetected = /\bApple\b/i.test(String(renderer || ''));
-		this.discardAttachments = [
-			[gl.COLOR_ATTACHMENT0],
-			[gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1],
-			[gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3],
-		];
-
 		this.progPT = createProgram(gl, VS_FULLSCREEN, FS_PATHTRACE, 'pathtrace');
-		if (this.appleGpuDetected) {
-			try {
-				this.progPTColorOnly = createProgram(gl, VS_FULLSCREEN, FS_PATHTRACE_COLOR_ONLY, 'pathtrace_color_only');
-			} catch (err) {
-				this.colorOnlyProgramFailed = true;
-				console.warn('[GeoRenderer] Apple GPU 预览着色器不可用，已使用标准着色器', err);
-			}
-		}
 		this.progDN = createProgram(gl, VS_FULLSCREEN, FS_DENOISE, 'denoise');
 		this.progCM = createProgram(gl, VS_FULLSCREEN, FS_COMPOSITE, 'composite');
 		this.progBB = createProgram(gl, VS_FULLSCREEN, FS_BLOOM_BRIGHT, 'bloom_bright');
@@ -313,17 +287,8 @@ export class PathTracer {
 		this.camera = cam;
 	}
 
-	useAppleGpuPath(settings) {
-		return settings.gpu_profile === 'apple'
-			|| (settings.gpu_profile !== 'standard' && this.appleGpuDetected);
-	}
-
-	bindPassTarget(fbo, attachmentCount) {
-		const gl = this.gl;
-		gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-		if (this.appleGpuOptimization && gl.invalidateFramebuffer) {
-			gl.invalidateFramebuffer(gl.FRAMEBUFFER, this.discardAttachments[attachmentCount === 4 ? 2 : attachmentCount === 2 ? 1 : 0]);
-		}
+	bindPassTarget(fbo) {
+		this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, fbo);
 	}
 
 	bindTex(unit, tex, name, prog) {
@@ -334,26 +299,15 @@ export class PathTracer {
 		if (loc) gl.uniform1i(loc, unit);
 	}
 
-	beginFrame(settings, interactive) {
+	beginFrame(settings) {
 		const gl = this.gl;
 		if (!this.buffers || !this.scene || !this.env) return false;
 		if (!this.isFrameReady()) return false;
-		this.appleGpuOptimization = this.useAppleGpuPath(settings);
-		if (this.appleGpuOptimization && interactive && !this.progPTColorOnly && !this.colorOnlyProgramFailed) {
-			try {
-				this.progPTColorOnly = createProgram(gl, VS_FULLSCREEN, FS_PATHTRACE_COLOR_ONLY, 'pathtrace_color_only');
-			} catch (err) {
-				this.colorOnlyProgramFailed = true;
-				console.warn('[GeoRenderer] Apple GPU 预览着色器不可用，已使用标准着色器', err);
-			}
-		}
-		this.colorOnlyPass = this.appleGpuOptimization && !!interactive && !!this.progPTColorOnly;
 
 		gl.bindVertexArray(this.vao);
 		gl.viewport(0, 0, this.width, this.height);
 
-		const p = this.colorOnlyPass ? this.progPTColorOnly : this.progPT;
-		this.activePT = p;
+		const p = this.progPT;
 		const u = p.uniforms;
 		gl.useProgram(p.program);
 
@@ -466,20 +420,15 @@ export class PathTracer {
 		if (!this.buffers || !this.scene || !this.env) return;
 
 		const src = this.ping === 0 ? this.buffers.b : this.buffers.a;
-		const dstFBO = this.colorOnlyPass
-			? (this.ping === 0 ? this.buffers.fboColorA : this.buffers.fboColorB)
-			: (this.ping === 0 ? this.buffers.fboA : this.buffers.fboB);
+		const dstFBO = this.ping === 0 ? this.buffers.fboA : this.buffers.fboB;
+		this.bindPassTarget(dstFBO);
 
-		this.bindPassTarget(dstFBO, this.colorOnlyPass ? 1 : 4);
-
-		const p = this.activePT;
+		const p = this.progPT;
 		const u = p.uniforms;
 		this.bindTex(11, src.color, 'uAccum', p);
-		if (!this.colorOnlyPass) {
-			this.bindTex(12, src.albedo, 'uAccumAlb', p);
-			this.bindTex(13, src.normal, 'uAccumNrm', p);
-			this.bindTex(14, src.moment, 'uAccumMom', p);
-		}
+		this.bindTex(12, src.albedo, 'uAccumAlb', p);
+		this.bindTex(13, src.normal, 'uAccumNrm', p);
+		this.bindTex(14, src.moment, 'uAccumMom', p);
 
 		gl.uniform1i(u.uSeed, (this.spp * 9781 + 1) | 0);
 		gl.uniform1i(u.uReset, this.spp === 0 ? 1 : 0);
@@ -497,13 +446,12 @@ export class PathTracer {
 	present(settings) {
 		const gl = this.gl;
 		if (!this.buffers || this.spp === 0) return;
-		this.appleGpuOptimization = this.useAppleGpuPath(settings);
 		const cur = this.currentSet();
 		const invSpp = 1 / this.spp;
 		gl.bindVertexArray(this.vao);
 
 		let denoised = null;
-		const useDenoise = settings.denoise && !this.colorOnlyPass && settings.denoise_strength > 0;
+		const useDenoise = settings.denoise && settings.denoise_strength > 0;
 		this.buffers.syncEffects(useDenoise, !!settings.bloom_enable);
 
 		if (useDenoise) {
@@ -518,7 +466,7 @@ export class PathTracer {
 				const targetFBO = (i % 2 === 0) ? this.buffers.fboD0 : this.buffers.fboD1;
 				const targetTex = (i % 2 === 0) ? this.buffers.d0 : this.buffers.d1;
 				const targetVar = (i % 2 === 0) ? this.buffers.v0 : this.buffers.v1;
-				this.bindPassTarget(targetFBO, 2);
+				this.bindPassTarget(targetFBO);
 				gl.viewport(0, 0, this.width, this.height);
 				this.bindTex(0, inputTex, 'uColorIn', p);
 				this.bindTex(1, cur.albedo, 'uAlbedoTex', p);
@@ -541,7 +489,7 @@ export class PathTracer {
 
 		const buf = this.buffers;
 
-		this.bindPassTarget(buf.fboHDR, 1);
+		this.bindPassTarget(buf.fboHDR);
 		gl.viewport(0, 0, this.width, this.height);
 		{
 			const p = this.progCM;
@@ -559,7 +507,7 @@ export class PathTracer {
 		if (useBloom) {
 			{
 				const p = this.progBB;
-				this.bindPassTarget(buf.fboBloomA, 1);
+				this.bindPassTarget(buf.fboBloomA);
 				gl.useProgram(p.program);
 				this.bindTex(0, buf.hdr, 'uHDR', p);
 				gl.uniform1f(p.uniforms.uThreshold, settings.bloom_threshold);
@@ -570,18 +518,18 @@ export class PathTracer {
 				const p = this.progBL;
 				gl.useProgram(p.program);
 				gl.uniform1f(p.uniforms.uRadius, radius);
-				this.bindPassTarget(buf.fboBloomB, 1);
+				this.bindPassTarget(buf.fboBloomB);
 				this.bindTex(0, buf.bloomA, 'uTex', p);
 				gl.uniform2f(p.uniforms.uDir, 1, 0);
 				gl.drawArrays(gl.TRIANGLES, 0, 3);
-				this.bindPassTarget(buf.fboBloomA, 1);
+				this.bindPassTarget(buf.fboBloomA);
 				this.bindTex(0, buf.bloomB, 'uTex', p);
 				gl.uniform2f(p.uniforms.uDir, 0, 1);
 				gl.drawArrays(gl.TRIANGLES, 0, 3);
 			}
 		}
 
-		this.bindPassTarget(buf.fboTonemap, 1);
+		this.bindPassTarget(buf.fboTonemap);
 		gl.viewport(0, 0, this.width, this.height);
 		{
 			const p = this.progTM;
@@ -632,7 +580,7 @@ export class PathTracer {
 			gl.deleteTexture(this.env.marg);
 			this.env = null;
 		}
-		[this.progPT, this.progPTColorOnly, this.progDN, this.progCM, this.progBB, this.progBL, this.progTM, this.progFN].forEach(p => { if (p) gl.deleteProgram(p.program); });
+		[this.progPT, this.progDN, this.progCM, this.progBB, this.progBL, this.progTM, this.progFN].forEach(p => { if (p) gl.deleteProgram(p.program); });
 		if (this.dummy2D) gl.deleteTexture(this.dummy2D);
 		if (this.dummyF) gl.deleteTexture(this.dummyF.texture);
 		if (this.dummyR) gl.deleteTexture(this.dummyR);

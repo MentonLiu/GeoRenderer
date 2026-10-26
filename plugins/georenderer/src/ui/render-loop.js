@@ -200,7 +200,7 @@ export function loop() {
 		t.setCameraOnly(PTR.lockedCamera || PTR.cam.state());
 		const passSettings = PTR.interacting ? interactiveSettings(PTR.settings) : PTR.settings;
 		const n = Math.min(PTR.passesPerFrame, maxSamples - t.spp);
-		if (n > 0 && t.beginFrame(passSettings, PTR.interacting)) {
+		if (n > 0 && t.beginFrame(passSettings)) {
 			for (let i = 0; i < n; i++) t.renderPass();
 			PTR.lastPasses = n;
 		} else {

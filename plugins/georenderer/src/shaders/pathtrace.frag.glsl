@@ -71,19 +71,15 @@ uniform vec3 uFogColor;
 uniform float uFogNear, uFogFar, uFogDensity;
 
 uniform sampler2D uAccum;
-#ifndef PTR_COLOR_ONLY
 uniform sampler2D uAccumAlb;
 uniform sampler2D uAccumNrm;
 uniform sampler2D uAccumMom;
-#endif
 uniform int uReset;
 
 layout(location = 0) out vec4 outColor;
-#ifndef PTR_COLOR_ONLY
 layout(location = 1) out vec4 outAlbedo;
 layout(location = 2) out vec4 outNormal;
 layout(location = 3) out vec4 outMoment;
-#endif
 
 uint g_rng;
 uint pcgNext() {
@@ -978,29 +974,21 @@ void main() {
 		c = mix(c, uFogColor, fog);
 		alb = mix(alb, uFogColor, fog);
 	}
-#ifndef PTR_COLOR_ONLY
 	vec3 demod = c / max(alb, vec3(0.02));
 	float l = dot(demod, vec3(0.2126, 0.7152, 0.0722));
-#endif
 
 	vec4 prev = vec4(0.0);
-#ifndef PTR_COLOR_ONLY
 	vec4 prevA = vec4(0.0);
 	vec4 prevN = vec4(0.0);
 	vec4 prevM = vec4(0.0);
-#endif
 	if (uReset == 0) {
 		prev = texelFetch(uAccum, px, 0);
-#ifndef PTR_COLOR_ONLY
 		prevA = texelFetch(uAccumAlb, px, 0);
 		prevN = texelFetch(uAccumNrm, px, 0);
 		prevM = texelFetch(uAccumMom, px, 0);
-#endif
 	}
 	outColor = prev + vec4(c, alpha);
-#ifndef PTR_COLOR_ONLY
 	outAlbedo = prevA + vec4(alb, roughness);
 	outNormal = prevN + vec4(nrm, material);
 	outMoment = prevM + vec4(l, l * l, depth, 1.0);
-#endif
 }
