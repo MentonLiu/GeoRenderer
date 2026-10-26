@@ -51,6 +51,6 @@ reference/                  原插件，仅用于参考
 
 源码使用 ES 模块的 `import` / `export` 组织，构建时打包成 Blockbench 所需的单个 IIFE JavaScript 文件。GLSL 与 CSS 作为文本嵌入构建产物；不需要在 Blockbench 中加载其他文件。开发时请修改 `plugins/georenderer/src/`，不要直接编辑生成的 `georenderer.js`。
 
-逆向得到的渲染流程见 [`REVERSE_ENGINEERING.md`](REVERSE_ENGINEERING.md)。Apple GPU 分支的优化说明见 [`APPLE_GPU.md`](APPLE_GPU.md)。当前自动检查不替代 Blockbench 内的 WebGL2 画面与性能测试。
+逆向得到的渲染流程见 [`REVERSE_ENGINEERING.md`](REVERSE_ENGINEERING.md)。Apple GPU 优化的历史基准记录见 [`APPLE_GPU.md`](APPLE_GPU.md)。当前自动检查不替代 Blockbench 内的 WebGL2 画面与性能测试。
 
 本项目正在将参考插件重写为独立渲染插件，原始脚本仅存放在 `reference/`，不会打包进构建产物。组大纲和模型拾取参考 Blockbench 动画编辑器的交互方式；实现代码由本项目独立编写。设置继续使用原来的 `pathtracer_preview_settings` 存储键，以读取已有配置。

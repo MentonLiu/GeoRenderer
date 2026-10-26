@@ -50,13 +50,22 @@ async function wait(tracer) {
 }
 
 async function render(tracer, settings) {
-	if (!tracer.beginFrame(settings, false)) throw new Error('GPU frame was not ready');
+	if (!tracer.beginFrame(settings)) throw new Error('GPU frame was not ready');
 	for (let i = 0; i < settings.final_samples; i++) tracer.renderPass();
 	tracer.present(settings);
 	tracer.endFrame();
 	await wait(tracer);
 	const error = tracer.gl.getError();
 	if (error) throw new Error('WebGL regression error: ' + error);
+}
+
+function rendererName(gl) {
+	try {
+		const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+		return String(gl.getParameter(debugInfo ? debugInfo.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || 'WebGL2');
+	} catch (err) {
+		return 'WebGL2';
+	}
 }
 
 function snapshot(source) {
@@ -72,6 +81,7 @@ function snapshot(source) {
 export async function runGPURegression() {
 	const canvas = document.createElement('canvas'), output = document.createElement('canvas');
 	const tracer = new PathTracer(canvas).init();
+	const renderer = rendererName(tracer.gl);
 	const settings = { ...DEFAULTS, env_mode: 'solid', solid_color: '#000000', env_intensity: 0,
 		sun_enable: false, ground_on: false, max_bounce: 1, light_samples: 1, clamp_value: 0,
 		tone_mapping: 'none', final_samples: 8, denoise_strength: 8, filter_linear: false };
@@ -112,7 +122,7 @@ export async function runGPURegression() {
 		if (output.width !== 4096 || output.height !== 4096) throw new Error('Final output dimensions changed');
 		return { detailDifference, tileDifference, seamTiles: job.plan.tiles.length,
 			finalSize: [output.width, output.height], finalTiles: large.plan.tiles.length,
-			peakRenderBuffersMiB: peakBytes / 1024 / 1024, renderer: tracer.appleGpuDetected ? 'Apple GPU' : 'WebGL2' };
+			peakRenderBuffersMiB: peakBytes / 1024 / 1024, renderer };
 	} finally {
 		tracer.dispose();
 		canvas.width = canvas.height = output.width = output.height = 1;

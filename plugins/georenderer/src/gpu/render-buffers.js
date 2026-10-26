@@ -21,8 +21,6 @@ export class RenderBuffers {
 			this.b = makeSet();
 			this.fboA = this.framebuffer(Object.values(this.a), group);
 			this.fboB = this.framebuffer(Object.values(this.b), group);
-			this.fboColorA = this.framebuffer([this.a.color], group);
-			this.fboColorB = this.framebuffer([this.b.color], group);
 			this.hdr = this.texture(gl.RGBA16F, group);
 			this.tonemapOut = this.texture(gl.RGBA8, group);
 			this.fboHDR = this.framebuffer([this.hdr], group);

@@ -24,7 +24,6 @@ export const CHANGE_KIND = {
 	res_mode: 'resize', res_width: 'resize', res_height: 'resize', preview_scale: 'resize',
 	render_mode: 'post', preview_samples: 'post', final_samples: 'post',
 	auto_follow: 'post', auto_sync: 'post', interactive_scale: 'post',
-	gpu_profile: 'post',
 };
 
 export const SKY_PRESETS = {
