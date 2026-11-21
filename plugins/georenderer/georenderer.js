@@ -11,7 +11,7 @@
   var ENV_W = 1024;
   var ENV_H = 512;
   var MAX_ENV_IMAGE_SIZE = 4096;
-  var MAX_RENDER_BUFFER_SIDE = 1024;
+  var MAX_RENDER_BUFFER_SIDE = 2048;
   var FINAL_TILE_SIDE = 768;
   var ENV_DIST_W = 256;
   var ENV_DIST_H = 128;
@@ -20,12 +20,12 @@
   var IDLE_PASS_CAP = 64;
   var FINAL_PASS_CAP = 4;
   var DEFAULTS = {
-    res_mode: "custom",
+    res_mode: "fit",
     res_width: 1280,
     res_height: 720,
     render_mode: "preview",
     preview_samples: 8,
-    preview_scale: 0.5,
+    preview_scale: 1,
     final_samples: 256,
     max_bounce: 6,
     light_samples: 1,
@@ -47,15 +47,15 @@
     background_preset: "",
     preview_model_overrides: {},
     time_of_day: 12,
-    day_cycle: true,
+    day_cycle: false,
     env_intensity: 1,
     env_rotation: 0,
     bg_mode: "env",
     bg_color: "#1b1b20",
     background_blur: 0,
     sun_enable: true,
-    sun_elevation: 70,
-    sun_azimuth: 180,
+    sun_elevation: 48,
+    sun_azimuth: 140,
     sun_angle: 1.2,
     sun_intensity: 6,
     sun_color: "#fff2dd",
