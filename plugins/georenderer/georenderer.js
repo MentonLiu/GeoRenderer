@@ -1,6 +1,7 @@
 (() => {
   // plugins/georenderer/src/core/config.js
   var PLUGIN_ID = "georenderer";
+  var SETTINGS_VERSION = 3;
   var TRI_POS_TEXELS = 3;
   var TRI_ATTR_TEXELS = 4;
   var MAT_TEXELS = 5;
@@ -11,7 +12,7 @@
   var ENV_W = 1024;
   var ENV_H = 512;
   var MAX_ENV_IMAGE_SIZE = 4096;
-  var MAX_RENDER_BUFFER_SIDE = 1024;
+  var MAX_RENDER_BUFFER_SIDE = 2048;
   var FINAL_TILE_SIDE = 768;
   var ENV_DIST_W = 256;
   var ENV_DIST_H = 128;
@@ -20,12 +21,12 @@
   var IDLE_PASS_CAP = 64;
   var FINAL_PASS_CAP = 4;
   var DEFAULTS = {
-    res_mode: "custom",
+    res_mode: "fit",
     res_width: 1280,
     res_height: 720,
     render_mode: "preview",
-    preview_samples: 8,
-    preview_scale: 0.5,
+    preview_samples: 64,
+    preview_scale: 1,
     final_samples: 256,
     max_bounce: 6,
     light_samples: 1,
@@ -47,15 +48,15 @@
     background_preset: "",
     preview_model_overrides: {},
     time_of_day: 12,
-    day_cycle: true,
+    day_cycle: false,
     env_intensity: 1,
     env_rotation: 0,
     bg_mode: "env",
     bg_color: "#1b1b20",
     background_blur: 0,
     sun_enable: true,
-    sun_elevation: 70,
-    sun_azimuth: 180,
+    sun_elevation: 48,
+    sun_azimuth: 140,
     sun_angle: 1.2,
     sun_intensity: 6,
     sun_color: "#fff2dd",
@@ -344,6 +345,13 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const data = JSON.parse(raw);
+        if (data.__settings_version !== SETTINGS_VERSION) {
+          console.warn(`[GeoRenderer] 检测到旧版渲染设置（版本 ${data.__settings_version ?? "无"}），已重置为默认参数`);
+          PTR.overrides = data.__overrides || {};
+          PTR.groupOverrides = data.__groups || {};
+          saveSettings();
+          return;
+        }
         for (const k in DEFAULTS) if (data[k] !== void 0) PTR.settings[k] = data[k];
         migrateBackgroundSelection(data);
         if (data.__overrides) PTR.overrides = data.__overrides;
@@ -358,6 +366,7 @@
   function saveSettings() {
     try {
       const data = Object.assign({}, PTR.settings);
+      data.__settings_version = SETTINGS_VERSION;
       data.__overrides = PTR.overrides;
       data.__groups = PTR.groupOverrides;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -5307,7 +5316,7 @@
       "",
       "项目与更新：https://github.com/MentonLiu/GeoRenderer"
     ].join("\n"),
-    version: "0.1.7",
+    version: "0.1.8",
     min_version: "4.8.0",
     variant: "both",
     tags: ["Rendering", "Preview"],

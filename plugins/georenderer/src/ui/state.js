@@ -1,4 +1,4 @@
-import { DEFAULTS } from '../core/config.js';
+import { DEFAULTS, SETTINGS_VERSION } from '../core/config.js';
 import { OrbitCam } from './orbit-camera.js';
 
 const STORAGE_KEY = 'pathtracer_preview_settings';
@@ -85,11 +85,21 @@ export function formatDuration(sec) {
 }
 
 // 从本地存储恢复设置和材质覆盖；单个损坏存档不会阻止插件启动。
+// 存档缺少 __settings_version 或版本号不匹配时（例如旧版本插件留下的
+// 预览降采样、纯色背景等历史参数），整体丢弃全局设置并回到 DEFAULTS，
+// 只保留与具体项目绑定的材质/分组覆盖表。
 export function loadSettings() {
 	try {
 		const raw = localStorage.getItem(STORAGE_KEY);
 		if (raw) {
 			const data = JSON.parse(raw);
+			if (data.__settings_version !== SETTINGS_VERSION) {
+				console.warn(`[GeoRenderer] 检测到旧版渲染设置（版本 ${data.__settings_version ?? '无'}），已重置为默认参数`);
+				PTR.overrides = data.__overrides || {};
+				PTR.groupOverrides = data.__groups || {};
+				saveSettings();
+				return;
+			}
 			// 只读取默认表声明的键，避免旧版本或外部字段污染运行时状态。
 			for (const k in DEFAULTS) if (data[k] !== undefined) PTR.settings[k] = data[k];
 			migrateBackgroundSelection(data);
@@ -108,6 +118,7 @@ export function migrateBackgroundSelection(data) {
 export function saveSettings() {
 	try {
 		const data = Object.assign({}, PTR.settings);
+		data.__settings_version = SETTINGS_VERSION;
 		data.__overrides = PTR.overrides;
 		data.__groups = PTR.groupOverrides;
 		localStorage.setItem(STORAGE_KEY, JSON.stringify(data));

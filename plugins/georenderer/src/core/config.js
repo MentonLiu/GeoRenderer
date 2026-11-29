@@ -2,6 +2,10 @@
 
 export const PLUGIN_ID = 'georenderer';
 
+// 设置存档版本号：与本地存储中的 __settings_version 不一致时，
+// 旧的存档会被整体丢弃并回到 DEFAULTS，避免历史遗留参数拖垮默认画质。
+export const SETTINGS_VERSION = 3;
+
 export const TRI_POS_TEXELS = 3;
 export const TRI_ATTR_TEXELS = 4;
 export const MAT_TEXELS = 5;
@@ -11,7 +15,7 @@ export const MAX_LEAF_TRIS = 8;
 export const SAH_BINS = 12;
 export const ENV_W = 1024, ENV_H = 512;
 export const MAX_ENV_IMAGE_SIZE = 4096;
-export const MAX_RENDER_BUFFER_SIDE = 1024;
+export const MAX_RENDER_BUFFER_SIDE = 2048;
 export const FINAL_TILE_SIDE = 768;
 export const ENV_DIST_W = 256, ENV_DIST_H = 128;
 
@@ -21,12 +25,12 @@ export const IDLE_PASS_CAP = 64;
 export const FINAL_PASS_CAP = 4;
 
 export const DEFAULTS = {
-	res_mode: 'custom',
+	res_mode: 'fit',
 	res_width: 1280,
 	res_height: 720,
 	render_mode: 'preview',
-	preview_samples: 8,
-	preview_scale: 0.5,
+	preview_samples: 64,
+	preview_scale: 1.0,
 	final_samples: 256,
 	max_bounce: 6,
 	light_samples: 1,
@@ -50,7 +54,7 @@ export const DEFAULTS = {
 	background_preset: '',
 	preview_model_overrides: {},
 	time_of_day: 12,
-	day_cycle: true,
+	day_cycle: false,
 	env_intensity: 1.0,
 	env_rotation: 0,
 	bg_mode: 'env',
@@ -58,8 +62,8 @@ export const DEFAULTS = {
 	background_blur: 0,
 
 	sun_enable: true,
-	sun_elevation: 70,
-	sun_azimuth: 180,
+	sun_elevation: 48,
+	sun_azimuth: 140,
 	sun_angle: 1.2,
 	sun_intensity: 6.0,
 	sun_color: '#fff2dd',
