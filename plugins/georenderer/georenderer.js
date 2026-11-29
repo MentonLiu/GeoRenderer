@@ -1,6 +1,7 @@
 (() => {
   // plugins/georenderer/src/core/config.js
   var PLUGIN_ID = "georenderer";
+  var SETTINGS_VERSION = 3;
   var TRI_POS_TEXELS = 3;
   var TRI_ATTR_TEXELS = 4;
   var MAT_TEXELS = 5;
@@ -24,7 +25,7 @@
     res_width: 1280,
     res_height: 720,
     render_mode: "preview",
-    preview_samples: 8,
+    preview_samples: 64,
     preview_scale: 1,
     final_samples: 256,
     max_bounce: 6,
@@ -344,6 +345,13 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const data = JSON.parse(raw);
+        if (data.__settings_version !== SETTINGS_VERSION) {
+          console.warn(`[GeoRenderer] 检测到旧版渲染设置（版本 ${data.__settings_version ?? "无"}），已重置为默认参数`);
+          PTR.overrides = data.__overrides || {};
+          PTR.groupOverrides = data.__groups || {};
+          saveSettings();
+          return;
+        }
         for (const k in DEFAULTS) if (data[k] !== void 0) PTR.settings[k] = data[k];
         migrateBackgroundSelection(data);
         if (data.__overrides) PTR.overrides = data.__overrides;
@@ -358,6 +366,7 @@
   function saveSettings() {
     try {
       const data = Object.assign({}, PTR.settings);
+      data.__settings_version = SETTINGS_VERSION;
       data.__overrides = PTR.overrides;
       data.__groups = PTR.groupOverrides;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));

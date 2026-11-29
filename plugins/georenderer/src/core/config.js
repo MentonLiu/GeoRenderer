@@ -2,6 +2,10 @@
 
 export const PLUGIN_ID = 'georenderer';
 
+// 设置存档版本号：与本地存储中的 __settings_version 不一致时，
+// 旧的存档会被整体丢弃并回到 DEFAULTS，避免历史遗留参数拖垮默认画质。
+export const SETTINGS_VERSION = 3;
+
 export const TRI_POS_TEXELS = 3;
 export const TRI_ATTR_TEXELS = 4;
 export const MAT_TEXELS = 5;
@@ -25,7 +29,7 @@ export const DEFAULTS = {
 	res_width: 1280,
 	res_height: 720,
 	render_mode: 'preview',
-	preview_samples: 8,
+	preview_samples: 64,
 	preview_scale: 1.0,
 	final_samples: 256,
 	max_bounce: 6,
