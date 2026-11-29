@@ -5316,7 +5316,7 @@
       "",
       "项目与更新：https://github.com/MentonLiu/GeoRenderer"
     ].join("\n"),
-    version: "0.1.7",
+    version: "0.1.8",
     min_version: "4.8.0",
     variant: "both",
     tags: ["Rendering", "Preview"],
